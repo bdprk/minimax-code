@@ -14,6 +14,8 @@
 //   FAKE_MCODE_PREFIX    raw text written to stdout before the fixture
 //   FAKE_MCODE_GRANDCHILD_PID  normal mode: before exiting, spawn a long-lived grandchild that
 //                        inherits stdout / stderr and write its pid to this file
+//   FAKE_MCODE_PID       file that receives this process's pid on startup
+//   FAKE_MCODE_HANG_PROMPT  when prompt matches this value, run in 'hang' mode instead of 'normal'
 import { spawn } from 'node:child_process';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 
@@ -42,15 +44,25 @@ process.stdin.on('end', () => {
       JSON.stringify({ argv, stdin, env: recordedEnv, promptFiles }),
     );
   }
-  run();
+  run(stdin);
 });
 
-function run() {
+function run(stdin) {
+  if (env.FAKE_MCODE_PID) writeFileSync(env.FAKE_MCODE_PID, String(process.pid));
   const lines = env.FAKE_MCODE_FIXTURE
     ? readFileSync(env.FAKE_MCODE_FIXTURE, 'utf8').split('\n').filter(Boolean)
     : [];
   const exitCode = Number(env.FAKE_MCODE_EXIT ?? '0');
-  const mode = env.FAKE_MCODE_MODE ?? 'normal';
+  let prompt;
+  try {
+    prompt = JSON.parse(stdin).prompt;
+  } catch {
+    prompt = undefined;
+  }
+  const mode =
+    env.FAKE_MCODE_HANG_PROMPT && prompt === env.FAKE_MCODE_HANG_PROMPT
+      ? 'hang'
+      : (env.FAKE_MCODE_MODE ?? 'normal');
   if (env.FAKE_MCODE_PREFIX) process.stdout.write(env.FAKE_MCODE_PREFIX);
 
   const finish = (rest, code) => {

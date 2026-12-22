@@ -48,6 +48,8 @@ export interface FakeEnv {
   readonly FAKE_MCODE_RECORD?: string;
   readonly FAKE_MCODE_GRANDCHILD_PID?: string;
   readonly FAKE_MCODE_SIGNAL_LOG?: string;
+  readonly FAKE_MCODE_PID?: string;
+  readonly FAKE_MCODE_HANG_PROMPT?: string;
 }
 
 export function fakeClient(fake: FakeEnv, options: Omit<MCodeOptions, 'env'> = {}): MCode {

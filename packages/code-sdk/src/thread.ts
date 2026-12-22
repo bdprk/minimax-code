@@ -90,7 +90,30 @@ export class Thread {
   }
 
   /** Ends (normally, by error or by `return()`) only after the Turn's resources are released. */
-  private async *stream(started: StartedTurn): AsyncGenerator<ThreadEvent, void, undefined> {
+  private stream(started: StartedTurn): AsyncGenerator<ThreadEvent, void, undefined> {
+    const generator = this.streamEvents(started);
+    const originalReturn = generator.return.bind(generator);
+    const originalThrow = generator.throw.bind(generator);
+    generator.return = async (value) => {
+      started.process.interrupt();
+      try {
+        return await originalReturn(value);
+      } finally {
+        await started.released;
+      }
+    };
+    generator.throw = async (error) => {
+      started.process.interrupt();
+      try {
+        return await originalThrow(error);
+      } finally {
+        await started.released;
+      }
+    };
+    return generator;
+  }
+
+  private async *streamEvents(started: StartedTurn): AsyncGenerator<ThreadEvent, void, undefined> {
     try {
       yield* started.process.events();
     } finally {

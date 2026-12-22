@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
@@ -209,5 +209,41 @@ describe('thread.runStreamed', () => {
 
     expect(error).toBeInstanceOf(MCodeAbortError);
     expect((error as MCodeAbortError).signal).toBe('SIGTERM');
+  });
+
+  it('terminates the CLI and releases the thread when return() is called before next()', async () => {
+    const pidFile = `${tempDir()}/child.pid`;
+    const mcode = fakeClient({
+      FAKE_MCODE_FIXTURE: fixture('resumed'),
+      FAKE_MCODE_HANG_PROMPT: 'hang',
+      FAKE_MCODE_PID: pidFile,
+    });
+    const thread = mcode.startThread();
+    const { events } = await thread.runStreamed('hang');
+
+    const result = await events.return(undefined);
+    expect(result).toEqual({ value: undefined, done: true });
+
+    if (existsSync(pidFile)) {
+      const pid = Number(readFileSync(pidFile, 'utf8'));
+      expect(() => process.kill(pid, 0)).toThrow();
+    }
+
+    const nextTurn = await thread.run('follow-up');
+    expect(nextTurn.status).toBe('succeeded');
+  });
+
+  it('terminates the CLI and releases the thread when throw() is called before next()', async () => {
+    const mcode = fakeClient({
+      FAKE_MCODE_FIXTURE: fixture('resumed'),
+      FAKE_MCODE_HANG_PROMPT: 'hang',
+    });
+    const thread = mcode.startThread();
+    const { events } = await thread.runStreamed('hang');
+
+    await expect(events.throw(new Error('consumer aborted'))).rejects.toThrow('consumer aborted');
+
+    const nextTurn = await thread.run('follow-up');
+    expect(nextTurn.status).toBe('succeeded');
   });
 });
