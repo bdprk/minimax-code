@@ -201,6 +201,7 @@ export interface LocalTurnDiffUndoEntry {
   file: string;
   before: LocalTurnDiffSnapshotEntry;
   after: LocalTurnDiffSnapshotEntry;
+  interleavedExternalEdit?: boolean;
 }
 
 export type LocalTurnDiffToolCaptureStatus = 'started' | 'completed' | 'ambiguous' | 'failed';

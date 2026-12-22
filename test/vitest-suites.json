@@ -77,6 +77,7 @@
       "packages/local-runtime/test/unit/child-bash-lifecycle.test.ts",
       "packages/local-runtime/test/unit/local-background-task-task-output-polling-reminder.test.ts",
       "packages/local-runtime/test/unit/turn-reminder-context.test.ts",
+      "packages/local-runtime/test/unit/turn-diff-interleaved-external-edit.test.ts",
       "packages/mcode-tools-host/test/unit/resource-manifest.test.ts",
       "packages/tui/test/unit/headless-config.test.ts",
       "packages/tui/test/unit/runtime-data-dir.test.ts",

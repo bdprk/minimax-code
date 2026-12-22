@@ -295,7 +295,12 @@ export class LocalTurnFileChangeCaptureService {
       let undoable = true;
 
       for (const [file, snapshots] of merged) {
-        const change = buildChangeFromSnapshots(file, snapshots.before, snapshots.after);
+        const change = buildChangeFromSnapshots(
+          file,
+          snapshots.before,
+          snapshots.after,
+          snapshots.interleavedExternalEdit,
+        );
         if (!change.fileChange) continue;
         fileChanges.push(change.fileChange);
         if (change.undo) undo.push(change.undo);
@@ -396,6 +401,9 @@ export async function applyLocalTurnDiffSnapshotMutation(
   const sourceKey = action === 'revert' ? 'after' : 'before';
   const targetKey = action === 'revert' ? 'before' : 'after';
   for (const undo of record.undo) {
+    if (undo.interleavedExternalEdit) {
+      return { success: false, reason: 'conflict' };
+    }
     const current = await snapshotCapturedFile(record.workspaceDir, undo.file);
     if (snapshotHash(current) !== snapshotHash(undo[sourceKey])) {
       return { success: false, reason: 'conflict' };
@@ -781,10 +789,16 @@ function buildChangeFromSnapshots(
   file: string,
   before: LocalTurnDiffSnapshotEntry,
   after: LocalTurnDiffSnapshotEntry,
+  interleavedExternalEdit = false,
 ): { fileChange?: LocalFileDiff; undo?: LocalTurnDiffUndoEntry; undoable: boolean } {
   if (snapshotHash(before) === snapshotHash(after)) return { undoable: true };
 
-  const undo: LocalTurnDiffUndoEntry = { file, before, after };
+  const undo: LocalTurnDiffUndoEntry = {
+    file,
+    before,
+    after,
+    ...(interleavedExternalEdit ? { interleavedExternalEdit: true } : {}),
+  };
   const status = changeStatus(before, after);
   if (
     before.exists &&
@@ -943,10 +957,21 @@ function changeStatus(
 
 function mergeToolCaptures(
   captures: LocalTurnDiffToolCapture[],
-): Map<string, { before: LocalTurnDiffSnapshotEntry; after: LocalTurnDiffSnapshotEntry }> {
+): Map<
+  string,
+  {
+    before: LocalTurnDiffSnapshotEntry;
+    after: LocalTurnDiffSnapshotEntry;
+    interleavedExternalEdit: boolean;
+  }
+> {
   const merged = new Map<
     string,
-    { before: LocalTurnDiffSnapshotEntry; after: LocalTurnDiffSnapshotEntry }
+    {
+      before: LocalTurnDiffSnapshotEntry;
+      after: LocalTurnDiffSnapshotEntry;
+      interleavedExternalEdit: boolean;
+    }
   >();
   for (const capture of captures) {
     const beforeByFile = new Map(capture.before.map((entry) => [entry.file, entry]));
@@ -957,9 +982,12 @@ function mergeToolCaptures(
       if (!before || !after) continue;
       const existing = merged.get(file);
       if (existing) {
+        if (snapshotHash(existing.after) !== snapshotHash(before)) {
+          existing.interleavedExternalEdit = true;
+        }
         existing.after = after;
       } else {
-        merged.set(file, { before, after });
+        merged.set(file, { before, after, interleavedExternalEdit: false });
       }
     }
   }
