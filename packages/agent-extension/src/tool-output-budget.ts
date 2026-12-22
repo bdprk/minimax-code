@@ -38,6 +38,8 @@ export interface ToolOutputBudgetExtensionOptions {
     error: unknown,
     input: ToolOutputArtifactInput,
   ) => void | Promise<void>;
+  /** Host-owned fallback when `read` is reachable outside the top-level tool catalog (for example inside PTC `run_code`). */
+  readonly hasReadTool?: (ctx: TurnAssemblyCtx) => boolean;
   readonly id?: string;
   readonly description?: string;
 }
@@ -59,7 +61,7 @@ export function toolOutputBudgetExtension(
   const sensitiveTools = new Set(options.sensitiveTools ?? []);
 
   const afterToolCall: AfterToolCallHandler = async (toolContext, _signal, turnCtx) => {
-    if (!canRecoverArtifact(toolContext)) return undefined;
+    if (!canRecoverArtifact(toolContext, turnCtx, options.hasReadTool)) return undefined;
 
     const textBlocks = toolContext.result.content.filter(
       (block): block is Extract<(typeof toolContext.result.content)[number], { type: 'text' }> =>
@@ -171,9 +173,14 @@ type AfterToolCallContext = Parameters<AfterToolCallHandler>[0];
  * run_code's own outer result is still eligible. A reference is also only safe
  * when this turn has `read` to open the artifact.
  */
-function canRecoverArtifact(toolContext: AfterToolCallContext): boolean {
+function canRecoverArtifact(
+  toolContext: AfterToolCallContext,
+  turnCtx: TurnAssemblyCtx,
+  hasReadTool?: (ctx: TurnAssemblyCtx) => boolean,
+): boolean {
   if (toolContext.parentToolCallId) return false;
-  return toolContext.context.tools?.some((tool) => tool.name === 'read') ?? false;
+  if (toolContext.context.tools?.some((tool) => tool.name === 'read')) return true;
+  return hasReadTool?.(turnCtx) === true;
 }
 
 function buildArtifactInput(
@@ -392,6 +399,8 @@ export interface WebSearchContentBudgetExtensionOptions {
   /** Persists one page's full `content`; `input.part` names the page (`result-01`, ...). */
   readonly writeArtifact: ToolOutputBudgetExtensionOptions['writeArtifact'];
   readonly onArtifactError?: ArtifactErrorObserver;
+  /** Host-owned fallback when `read` is reachable outside the top-level tool catalog (for example inside PTC `run_code`). */
+  readonly hasReadTool?: (ctx: TurnAssemblyCtx) => boolean;
 }
 
 interface SearchPayload {
@@ -418,7 +427,7 @@ export function webSearchContentBudgetExtension(
 
   const afterToolCall: AfterToolCallHandler = async (toolContext, _signal, turnCtx) => {
     if (toolContext.toolCall.name !== WEB_SEARCH_TOOL_NAME || toolContext.isError) return undefined;
-    if (!canRecoverArtifact(toolContext)) return undefined;
+    if (!canRecoverArtifact(toolContext, turnCtx, options.hasReadTool)) return undefined;
 
     const content = toolContext.result.content;
     const found = findSearchPayload(content);

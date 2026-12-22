@@ -20,6 +20,7 @@ import {
   readPtcChildTools,
   readPtcNativeCatalog,
   readPtcTurnReminder,
+  registerPtcTurnChildRead,
   registerPtcTurnChildTodoWrite,
 } from './catalog.js';
 import { createPtcChildDisplayPreview } from './child/child-display-preview.js';
@@ -184,9 +185,10 @@ export function observePtcTurnAdmission(
   options: Parameters<typeof observePtcAdmission>[2],
   prefix: Pick<Parameters<typeof observePtcAdmission>[3], 'systemPrompt' | 'tools'>,
 ): void {
-  // Every Turn, PTC or not: the fixed Todo cadence hook reads this back to
-  // know whether TodoWrite is reachable through run_code on this Turn.
+  // Every Turn, PTC or not: fixed hooks read these back to know whether
+  // TodoWrite / read are reachable through run_code on this Turn.
   registerPtcTurnChildTodoWrite(input.lease.sessionId, input.assembly.tools);
+  registerPtcTurnChildRead(input.lease.sessionId, input.assembly.tools);
   observePtcAdmission(input, ptc.ptcTools !== undefined, options, {
     ...prefix,
     nativeCatalog: readPtcNativeCatalog(input.assembly.tools) ?? input.assembly.tools,

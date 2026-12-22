@@ -12,6 +12,7 @@ import type { AgentExtension } from '@mavis/agent-runtime';
 import { TOOL_RESULT_COMPACTION_DEFAULTS } from '@mavis/config';
 
 import type { AgentExecutionSnapshot } from '../../agent-host/contracts.js';
+import { hasPtcTurnChildRead } from '../../agent-host/execution/ptc/catalog.js';
 import type { HarnessActiveRuns, HarnessDependencies, HarnessObservability } from '../contracts.js';
 
 type DefaultExtensionDependencies<TAgent extends AgentExecutionSnapshot> = Pick<
@@ -89,6 +90,7 @@ function createToolOutputBudget<TAgent extends AgentExecutionSnapshot>(
     maxInlineBytes: DEFAULT_MAX_INLINE_BYTES,
     getMaxInlineBytes: () => dependencies.compaction.toolResults()?.maxInlineBytes,
     fallbackPreviewBytes: FALLBACK_PREVIEW_BYTES,
+    hasReadTool: (ctx) => hasPtcTurnChildRead(ctx.sessionId),
     writeArtifact: async (input) => {
       const scope = runs.scope(input);
       if (!scope) throw new Error(`No active run owns Turn ${input.turnId}.`);

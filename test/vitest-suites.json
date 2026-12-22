@@ -275,6 +275,8 @@
       "packages/local-runtime-v2/src/service/session-system/sessions/support/tool-call-mode.test.ts",
       "packages/harness/src/agent-host/runner/observability/ptc-admission-observability.test.ts",
       "packages/harness/src/agent-host/runner/observability/ptc-prefix-fingerprint.test.ts",
+      "packages/agent-extension/src/tool-output-budget.test.ts",
+      "packages/harness/src/agent-host/execution/ptc/catalog.test.ts",
       "packages/local-runtime/test/unit/remote-token-counter-fallback.test.ts",
       "packages/local-runtime/test/unit/local-matrix-client-401-recovery.test.ts",
       "packages/agent-tools/test/desktop/ptc-child-uncapped.test.ts",
